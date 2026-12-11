@@ -123,7 +123,7 @@ button,input{font-family:inherit}
   </div>
   <div style="padding:18px 22px 0;text-align:center">
     <div class="jua" style="font-size:44px;line-height:1">UMiGo <span style="color:var(--green)">움이고</span></div>
-    <div style="font-size:15px;color:var(--sub);font-weight:500;margin-top:6px">캠퍼스에 숨은 움이 11마리를 찾아라!</div>
+    <div style="font-size:15px;color:var(--sub);font-weight:500;margin-top:6px"><span id="startTag">숨어 있는 움이를 찾아라!</span></div>
   </div>
   <form id="joinForm" style="padding:16px 22px 0;display:flex;flex-direction:column;gap:12px" autocomplete="off">
     <div style="display:flex;gap:10px">
@@ -272,7 +272,7 @@ button,input{font-family:inherit}
     <div class="jua" style="font-size:60px;letter-spacing:5px;color:var(--navy);line-height:1" id="prizeCode">UM-····</div>
     <div style="font-size:14px;color:var(--green);font-weight:700" id="prizeState"></div>
   </div>
-  <div style="margin-top:auto;text-align:center;font-size:13px;color:#D6E0F5">받은 뒤에도 11종 완성과 황금 움이에 계속 도전할 수 있어요!</div>
+  <div id="prizeMore" style="margin-top:auto;text-align:center;font-size:13px;color:#D6E0F5">받은 뒤에도 11종 완성과 황금 움이에 계속 도전할 수 있어요!</div>
 </section>
 
 <!-- ⑨ 황금 -->
@@ -298,7 +298,8 @@ button,input{font-family:inherit}
 (() => {
 const $ = id => document.getElementById(id);
 const S = { token: UMIGO.store.get('token'), st: null, mode: 'solo', pos: null, cur: null, pending: null, lastNear: null };
-const TOTAL = 11;
+let TOTAL = 11;
+const syncTotal = () => { const a = (S.st?.stations || []).filter(s => s.active && !s.is_gold); if (a.length) TOTAL = a.length; const one = TOTAL === 1; const t = document.getElementById('startTag'); if (t) t.textContent = one ? '숨어 있는 움이를 찾아라!' : `캠퍼스에 숨은 움이 ${TOTAL}마리를 찾아라!`; const m = document.getElementById('prizeMore'); if (m) m.style.display = one ? 'none' : ''; };
 
 // ---------- 공통 ----------
 function toast(t, ms = 2600) { const el = $('toast'); el.innerHTML = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), ms); }
@@ -321,7 +322,7 @@ function blip(f = 660, d = .09) { try { audio = audio || new (window.AudioContex
 const vib = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
 
 async function loadState() {
-  try { S.st = await UMIGO.rpc('umigo_state', { p_token: S.token }); }
+  try { S.st = await UMIGO.rpc('umigo_state', { p_token: S.token }); syncTotal(); }
   catch (e) {
     if (String(e.message).includes('NO_PLAYER')) { UMIGO.store.del('token'); S.token = null; show('start'); return false; }
     toast('인터넷 연결을 확인해 주세요'); return false;
@@ -438,7 +439,7 @@ function updateSheet() {
 }
 function updateChips() {
   const n = normalCount(), th = threshold(), p = S.st.player;
-  $('dexCount').textContent = `${n} / ${TOTAL}`; $('dexCount2').textContent = `${n} / ${TOTAL}`;
+  syncTotal(); $('dexCount').textContent = `${n} / ${TOTAL}`; $('dexCount2').textContent = `${n} / ${TOTAL}`;
   const chip = $('prizeChip');
   if (p.prize_given) chip.textContent = '마그네틱 받음 ✓';
   else if (allCount() >= th) chip.textContent = '마그네틱 받으러 가요!';
@@ -601,8 +602,8 @@ function openGot(s) {
   $('gotImg').src = UMIGO.img(s.img); $('gotName').textContent = s.name; $('gotBlurb').textContent = s.blurb;
   $('gotTag').textContent = s.is_gold ? '★ 특별 · 황금 움이' : `No.${String(s.no).padStart(2, '0')} · ${s.sub}`;
   const n = normalCount(), all = allCount(), th = threshold();
-  $('gotCount').textContent = `${n} / ${TOTAL}`;
-  $('gotMsg').innerHTML = S.st.player.prize_given ? (n >= TOTAL ? '<b>11종 완성!</b> 명예의 전당에 올랐어요' : '11종 완성까지 도전해 봐요!')
+  syncTotal(); $('gotCount').textContent = `${n} / ${TOTAL}`;
+  $('gotMsg').innerHTML = S.st.player.prize_given ? (n >= TOTAL ? (TOTAL === 1 ? '<b>움이를 찾았어요!</b>' : `<b>${TOTAL}종 완성!</b> 명예의 전당에 올랐어요`) : `${TOTAL}종 완성까지 도전해 봐요!`)
     : all >= th ? '<b style="color:var(--ink)">마그네틱 받을 수 있어요!</b> 도감에서 눌러요' : `${th - all}종만 더 모으면 <b style="color:var(--ink)">움이 마그네틱!</b>`;
   show('got');
   for (let i = 0; i < 40; i++) {
@@ -617,11 +618,11 @@ function openGot(s) {
 function renderDex() {
   if (!S.st) return;
   const ids = caughtIds(), n = normalCount(), all = allCount(), th = threshold(), p = S.st.player;
-  $('dexGrid').innerHTML = S.st.stations.map(s => {
+  $('dexGrid').innerHTML = S.st.stations.filter(s => s.active || ids.has(s.id)).map(s => {
     const got = ids.has(s.id);
     return `<div class="card ${got ? '' : 'no'}" style="${got ? 'border:3px solid ' + s.color : ''}"><img src="${UMIGO.img(s.img)}" alt="${got ? UMIGO.esc(s.name) : '아직 못 찾은 움이'}"><b>${got ? UMIGO.esc(s.name) : (s.is_gold ? '황금 움이' : '???')}</b><small>${UMIGO.esc(got || s.is_gold ? s.sub : s.period)}</small></div>`;
   }).join('');
-  if (p.prize_given) { $('dexPrizeT').textContent = '마그네틱 받음 ✓'; $('dexPrizeS').textContent = n >= TOTAL ? '11종 완성! 대단해요' : '11종 완성과 황금 움이에 도전해요'; }
+  if (p.prize_given) { $('dexPrizeT').textContent = '마그네틱 받음 ✓'; $('dexPrizeS').textContent = n >= TOTAL ? (TOTAL === 1 ? '움이를 찾았어요!' : `${TOTAL}종 완성! 대단해요`) : `${TOTAL}종 완성에 도전해요`; }
   else if (all >= th) { $('dexPrizeT').textContent = `${all}종 달성! 마그네틱 받기`; $('dexPrizeS').textContent = '눌러서 번호를 받고 2층 세미나실로!'; }
   else { $('dexPrizeT').textContent = `마그네틱까지 ${th - all}종`; $('dexPrizeS').textContent = `움이 ${th}종을 모으면 2층 세미나실에서 받아요`; }
   $('whoami').textContent = `${p.nickname} · ${p.mode === 'team' ? '팀' : '개인'}`;
