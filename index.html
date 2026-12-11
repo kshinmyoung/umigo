@@ -128,7 +128,7 @@ button,input{font-family:inherit}
   <form id="joinForm" style="padding:16px 22px 0;display:flex;flex-direction:column;gap:12px" autocomplete="off">
     <div style="display:flex;gap:10px">
       <label class="field" style="flex:1">닉네임<input id="nick" maxlength="12" placeholder="예) 은행잎요정" required></label>
-      <label class="field" style="width:110px">PIN 4자리<input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="••••" required></label>
+      <label class="field" id="pinField" style="width:110px">PIN 4자리<input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="••••" required></label>
     </div>
     <div class="seg" role="group" aria-label="참여 방식">
       <button type="button" data-mode="solo" class="on">혼자 할래요</button>
@@ -136,7 +136,7 @@ button,input{font-family:inherit}
     </div>
     <button class="btn btn-green" type="submit" id="joinBtn">움이 찾으러 가기 →</button>
   </form>
-  <div style="margin-top:auto;padding:12px 22px calc(env(safe-area-inset-bottom) + 18px);font-size:12px;line-height:1.5;color:var(--mute);text-align:center">이미 시작했다면 같은 닉네임·PIN으로 이어서 할 수 있어요.<br>위치는 거리 판정에만 쓰고 저장하지 않아요. 걸을 땐 앞을 봐 주세요!</div>
+  <div id="startNote" style="margin-top:auto;padding:12px 22px calc(env(safe-area-inset-bottom) + 18px);font-size:12px;line-height:1.5;color:var(--mute);text-align:center">이미 시작했다면 같은 닉네임·PIN으로 이어서 할 수 있어요.<br>위치는 거리 판정에만 쓰고 저장하지 않아요. 걸을 땐 앞을 봐 주세요!</div>
 </section>
 
 <!-- ② 지도 -->
@@ -340,12 +340,12 @@ function codeFrom(text) {
 document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => { document.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x === b)); S.mode = b.dataset.mode; }));
 $('joinForm').addEventListener('submit', async e => {
   e.preventDefault();
-  const nick = $('nick').value.trim(), pin = $('pin').value.trim();
+  const nick = $('nick').value.trim(), pin = S.noPin ? '0000' : $('pin').value.trim();
   if (!/^\d{4}$/.test(pin)) { toast('PIN은 숫자 4자리예요'); return; }
   $('joinBtn').disabled = true;
   try {
     const r = await UMIGO.rpc('umigo_join', { p_nick: nick, p_pin: pin, p_mode: S.mode });
-    if (r.error === 'NICK_TAKEN') { toast('이미 있는 닉네임이에요.<br>내 닉네임이면 PIN을 확인하고, 아니면 다른 닉네임을 써 주세요.', 4000); return; }
+    if (r.error === 'NICK_TAKEN') { toast(S.noPin ? '이미 있는 아이디예요.<br>다른 아이디를 써 주세요.' : '이미 있는 닉네임이에요.<br>내 닉네임이면 PIN을 확인하고, 아니면 다른 닉네임을 써 주세요.', 4000); return; }
     if (r.error) { toast('닉네임은 1~12글자, PIN은 숫자 4자리예요'); return; }
     S.token = r.token; UMIGO.store.set('token', r.token);
     if (await loadState()) {
@@ -679,6 +679,7 @@ $('goldGo').addEventListener('click', () => {
 
 // ---------- 시작 ----------
 async function boot() {
+  try { const c = await UMIGO.rpc('umigo_config', {}); if (c && c.pin_required === false) { S.noPin = true; $('pinField').style.display = 'none'; $('pin').required = false; $('nick').placeholder = '아이디를 넣어 주세요'; $('nick').previousSibling.textContent = '아이디'; $('startNote').innerHTML = '이미 시작했다면 같은 아이디로 이어서 할 수 있어요.'; } } catch (e) {}
   const qs = new URLSearchParams(location.search); const code = qs.get('s');
   if (code) { S.pending = code; history.replaceState(null, '', location.pathname); }
   if (S.token && await loadState()) {

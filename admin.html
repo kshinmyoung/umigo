@@ -88,6 +88,7 @@ textarea{width:100%;min-height:110px;border-radius:12px;border:2px solid var(--l
     <label class="sw"><span>잡기 방식<small>GPS: 구역에 들어가면 잡기 · QR: 포스터를 찍어야 잡기</small></span><select data-k="catch_mode"><option value="gps">GPS로 잡기</option><option value="qr">QR로 잡기</option></select></label>
     <label class="sw"><span>지도에 움이 위치 보이기<small>숨김: 신호 막대로만 찾기 · 흐릿하게: 근처 넓은 동그라미만 · 정확히: 구역 그대로</small></span><select data-k="map_reveal"><option value="hidden">숨김 (추천)</option><option value="fuzzy">흐릿하게</option><option value="exact">정확히</option></select></label>
     <label class="sw"><span>GPS 여유 거리(m)<small>휴대폰 오차를 이만큼까지 봐줘요 · 기본 15</small></span><input type="number" min="0" max="40" data-k="gps_slack" style="width:90px"></label>
+    <label class="sw"><span>PIN 받기<small>끄면 아이디만 넣고 시작해요</small></span><input type="checkbox" data-k="pin_required" style="width:26px;height:26px"></label>
     <label class="sw"><span>실내 모드<small>비 올 때: GPS 없이 QR로만 진행</small></span><input type="checkbox" data-k="indoor_mode" style="width:26px;height:26px"></label>
     <div style="padding-top:14px" class="jua">황금 움이</div>
     <label class="sw"><span>출현 시각(시)<small>쉼표로 구분 · 예) 12,13,14,15</small></span><input data-k="gold_hours" style="width:150px"></label>
