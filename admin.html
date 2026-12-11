@@ -205,7 +205,7 @@ async function loadStations() {
   const r = await A('stations'); if (r.error) return;
   $('stTable').innerHTML = '<tr><th>움이</th><th>좌표</th><th>반경</th><th>QR 코드</th><th>켜기</th></tr>' + r.map(s => `<tr>
     <td><span class="pill" style="background:${s.color}"></span>${E(s.name)}<div style="font-size:11px;color:#6B6052">${E(s.memo || '')}</div></td>
-    <td style="font-size:12px">${s.lat != null ? s.lat.toFixed(5) + ', ' + s.lng.toFixed(5) : '<span class="bad">없음</span>'}</td>
+    <td style="font-size:12px">${s.lat != null ? s.lat.toFixed(5) + ', ' + s.lng.toFixed(5) : '<span class="bad">없음</span>'}<div><button class="btn g" data-here="${s.id}" style="padding:6px 10px;font-size:13px;margin-top:4px">📍 지금 위치로</button></div></td>
     <td><input type="number" value="${s.radius}" data-rad="${s.id}" style="width:70px;padding:6px;font-size:14px"></td>
     <td style="font-family:monospace">${E(s.qr_code)}</td>
     <td><input type="checkbox" ${s.active ? 'checked' : ''} data-act="${s.id}" style="width:22px;height:22px"></td></tr>`).join('');
@@ -230,6 +230,22 @@ function drawMap(list) {
     ? `<div class="bad">겹치는 구역 ${warn.length}쌍</div><ul style="margin:6px 0 0;padding-left:20px">${warn.join('')}</ul><div style="color:#5C5346;margin-top:6px">겹치면 두 움이 중 가까운 쪽이 먼저 잡혀요. 반경을 줄이거나 자리를 옮기면 풀려요.</div>`
     : '<span class="ok">겹치는 구역이 없어요 👍</span>';
 }
+document.addEventListener('click', e => {
+  const id = e.target.dataset?.here; if (!id) return;
+  if (!navigator.geolocation) { toast('이 기기에서는 위치를 쓸 수 없어요'); return; }
+  const btn = e.target; btn.disabled = true; btn.textContent = '측정 중… (10초)';
+  let best = null; const t0 = Date.now();
+  const w = navigator.geolocation.watchPosition(p => { if (!best || p.coords.accuracy < best.coords.accuracy) best = p; }, err => { toast('위치를 못 받았어요. 위치 권한을 켜 주세요'); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+  setTimeout(async () => {
+    navigator.geolocation.clearWatch(w);
+    if (!best) { btn.disabled = false; btn.textContent = '📍 지금 위치로'; return; }
+    const c = best.coords;
+    const memo = prompt('이 자리 이름(메모)을 적어 주세요. 비워 두면 그대로 둬요.', '') ;
+    const args = { id, lat: c.latitude, lng: c.longitude }; if (memo) args.memo = memo;
+    const r = await A('set_station', args);
+    toast(r.ok ? `저장했어요 (오차 약 ${Math.round(c.accuracy)}m)` : '저장 실패'); loadStations();
+  }, 10000);
+});
 document.addEventListener('change', async e => {
   if (e.target.dataset.act) { await A('set_station', { id: e.target.dataset.act, active: e.target.checked }); toast('바꿨어요'); }
   if (e.target.dataset.rad) { await A('set_station', { id: e.target.dataset.rad, radius: Number(e.target.value) }); toast('반경을 바꿨어요'); }
